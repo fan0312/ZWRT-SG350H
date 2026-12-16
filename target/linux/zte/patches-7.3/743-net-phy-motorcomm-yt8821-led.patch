@@ -1,0 +1,49 @@
+--- a/drivers/net/phy/motorcomm.c
++++ b/drivers/net/phy/motorcomm.c
+@@ -228,6 +228,9 @@
+ #define YT8521_LED_1000_ON_EN			BIT(6)
+ #define YT8521_LED_100_ON_EN			BIT(5)
+ #define YT8521_LED_10_ON_EN			BIT(4)
++#define YTPHY_LED_GENERAL_CFG_REG		0xA00B
++#define YTPHY_LED_FORCE_MODE(x)			BIT((x) * 3)
++#define YTPHY_LED_FORCE_EN(x)			BIT((x) * 3 + 2)
+ 
+ #define YT8522_EXTREG_SLEEP_CONTROL		0x2027
+ #define YT8522_EN_SLEEP_SW			BIT(15)
+@@ -1827,6 +1830,28 @@
+ 	return 0;
+ }
+ 
++static int yt8821_led_brightness_set(struct phy_device *phydev, u8 index,
++				     enum led_brightness value)
++{
++	int val;
++
++	if (index >= YT8521_MAX_LEDS)
++		return -EINVAL;
++
++	val = ytphy_read_ext(phydev, YTPHY_LED_GENERAL_CFG_REG);
++	if (val < 0)
++		return val;
++
++	if (value != LED_OFF)
++		val |= YTPHY_LED_FORCE_MODE(index) |
++		       YTPHY_LED_FORCE_EN(index);
++	else
++		val &= ~(YTPHY_LED_FORCE_MODE(index) |
++			 YTPHY_LED_FORCE_EN(index));
++
++	return ytphy_write_ext(phydev, YTPHY_LED_GENERAL_CFG_REG, val);
++}
++
+ static int yt8531_config_init(struct phy_device *phydev)
+ {
+ 	struct device *dev = &phydev->mdio.dev;
+@@ -3197,6 +3222,7 @@
+ 		.soft_reset		= yt8821_soft_reset,
+ 		.suspend		= yt8821_suspend,
+ 		.resume			= yt8821_resume,
++		.led_brightness_set	= yt8821_led_brightness_set,
+ 	},
+ };
+ 
